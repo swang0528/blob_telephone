@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blob Telephone</title>
+<style>
+:root{color-scheme:light;--bg:#E6EAF7;--surface:#F8F9FE;--ink:#211B52;--muted:#58548A;--line:#C3C8E3;--accent:#CF2563;--on:#fff;--band:#BFC5E2}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1A1640;--surface:#272159;--ink:#EDEBFB;--muted:#B5AFE0;--line:#443D80;--accent:#FF7AA5;--on:#1A1640;--band:#443D80}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 20px 56px}
+h1{font-size:clamp(40px,12vw,60px);line-height:.98;letter-spacing:-.03em;font-weight:800;margin:0 0 14px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.015em;font-weight:750;margin:48px 0 8px;text-wrap:balance}
+p{margin:0 0 14px;max-width:62ch}.muted{color:var(--muted)}.small{font-size:15px}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:12px 4px;min-height:46px;text-decoration:underline;text-underline-offset:4px}
+button.go{background:var(--accent);color:var(--on);font-weight:700;font-size:19px;padding:14px 28px;border-radius:30px;text-decoration:none}
+button.alt{background:var(--surface);padding:12px 22px;border-radius:30px;text-decoration:none;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.hero{display:grid;grid-template-columns:repeat(6,1fr);margin:0 -6px 20px}.hero svg,.six svg{width:100%;display:block}
+.add{display:flex;gap:10px;margin:18px 0 12px}.add input{flex:1;min-width:0;padding:12px 18px;border-radius:26px;border:2px solid var(--line);background:var(--surface)}
+.names{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0 0 20px}
+.names button{background:var(--surface);border-radius:24px;padding:8px 16px;text-decoration:none}.names span{color:var(--muted);margin-left:8px}
+.step{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:8px 0}.step div{display:flex;align-items:center;gap:6px}.step b{min-width:28px;text-align:center;font-size:20px}
+.step button{width:46px;background:var(--surface);border-radius:50%;padding:0;font-size:22px;text-decoration:none}
+.turn{min-height:86svh;display:flex;flex-direction:column}.turn .mid{flex:1;display:flex;flex-direction:column;justify-content:center}
+.pad{width:100%;max-width:min(100%,62svh);aspect-ratio:1;margin:8px auto 16px;display:block;background:var(--surface);border-radius:26px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad.draw{cursor:crosshair}.ref{width:min(38%,20svh);margin:-14px auto}.prac h1{font-size:36px;margin-bottom:6px}.prac .pad{max-width:min(100%,44svh)}::placeholder{color:var(--muted);opacity:1}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
+.six{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.six figure{margin:0;text-align:center}figcaption{font-size:15px;color:var(--muted);line-height:1.25;overflow-wrap:anywhere}
+@media(min-width:560px){.six{grid-template-columns:repeat(4,1fr)}}
+input[type=range]{width:100%;accent-color:var(--accent);height:40px}
+.scroll{overflow-x:auto;margin:0 -20px;padding:0 20px 10px}.wall{border-collapse:collapse}.wall td,.wall th{padding:2px;text-align:center;font-weight:500;font-size:13px;color:var(--muted);width:76px;min-width:76px;vertical-align:top}.wall svg{width:70px;display:block;margin:auto}.wall span{display:block;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.answer{font-size:20px;font-weight:650;line-height:1.35}
+.chart{width:100%;display:block;margin:10px 0}.chart text{fill:var(--muted);font-size:13px}
+details{border-top:1px solid var(--line);padding:10px 0;margin-top:6px}summary{cursor:pointer;font-weight:600;min-height:30px}details p{margin-top:8px;font-size:15.5px}
+.people{width:100%;border-collapse:collapse}.people td,.people th{padding:8px 4px;border-top:1px solid var(--line);text-align:left}.people th{font-weight:600;font-size:15px;border:0;color:var(--muted)}.people td+td,.people th+th{text-align:right;font-variant-numeric:tabular-nums}
+.note{background:var(--surface);border-radius:14px;padding:12px 16px;margin:0 0 20px}
+</style></head><body><main id="app"></main>
+<script>
+/* ---------- Core: shapes, design, statistics (no page code in here) ---------- */
+const M = 64, HARM = 10;                       // points per shape, harmonics kept
+function rng(seed){let a=seed>>>0;const f=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  f.n=()=>Math.sqrt(-2*Math.log(1-f()))*Math.cos(2*Math.PI*f());return f}
+// A shape is {x,y}: M points, evenly spaced along the outline, centred, unit size.
+function resample(px,py,n){
+  const L=px.length,cum=[0];for(let i=0;i<L;i++){const j=(i+1)%L;cum.push(cum[i]+Math.hypot(px[j]-px[i],py[j]-py[i]))}
+  const T=cum[L],x=new Float64Array(n),y=new Float64Array(n);let s=0;
+  for(let i=0;i<n;i++){const t=T*i/n;while(s<L-1&&cum[s+1]<t)s++;const d=cum[s+1]-cum[s]||1,u=(t-cum[s])/d,j=(s+1)%L;x[i]=px[s]+u*(px[j]-px[s]);y[i]=py[s]+u*(py[j]-py[s])}
+  return{x,y}}
+function area(s){let a=0;const n=s.x.length;for(let i=0;i<n;i++){const j=(i+1)%n;a+=s.x[i]*s.y[j]-s.x[j]*s.y[i]}return a/2}
+function unit(s){const n=s.x.length;let cx=0,cy=0;for(let i=0;i<n;i++){cx+=s.x[i];cy+=s.y[i]}cx/=n;cy/=n;let q=0;for(let i=0;i<n;i++){s.x[i]-=cx;s.y[i]-=cy;q+=s.x[i]**2+s.y[i]**2}q=Math.sqrt(q)||1;for(let i=0;i<n;i++){s.x[i]/=q;s.y[i]/=q}return s}
+const COS=Array.from({length:128},(_,i)=>Math.cos(2*Math.PI*i/128)),SIN=Array.from({length:128},(_,i)=>Math.sin(2*Math.PI*i/128));
+function toShape(px,py){
+  let s=resample(px,py,128);if(area(s)<0){s.x.reverse();s.y.reverse()}
+  const X=new Float64Array(128),Y=new Float64Array(128);
+  for(let k=-HARM;k<=HARM;k++){let a=0,b=0;for(let i=0;i<128;i++){const h=(k*i)&127,c=COS[h],d=-SIN[h];a+=s.x[i]*c-s.y[i]*d;b+=s.x[i]*d+s.y[i]*c}
+    a/=128;b/=128;for(let i=0;i<128;i++){const h=(k*i)&127,c=COS[h],d=SIN[h];X[i]+=a*c-b*d;Y[i]+=a*d+b*c}}
+  return unit(resample(X,Y,M))}
+// Best match over rotation and starting point. Returns overlap, shift and rotation.
+function match(a,b){let best=-1,k0=0,R=1,I=0;const ax=a.x,ay=a.y,bx=b.x,by=b.y;
+  const probe=k=>{k=(k+M)%M;let r=0,q=0;for(let i=0;i<M;i++){const j=(i+k)&(M-1);r+=ax[i]*bx[j]+ay[i]*by[j];q+=ay[i]*bx[j]-ax[i]*by[j]}
+    const m=r*r+q*q;if(m>best){best=m;k0=k;R=r;I=q}};
+  for(let k=0;k<M;k+=3)probe(k);const k1=k0;for(const d of[-2,-1,1,2])probe(k1+d);
+  const m=Math.sqrt(best)||1;return{m:Math.min(1,m),k:k0,c:R/m,s:I/m}}
+const dist=(a,b)=>Math.sqrt(Math.max(0,1-match(a,b).m**2));      // full Procrustes distance, 0 to 1
+function align(b,a){const t=match(a,b),o={x:new Float64Array(M),y:new Float64Array(M)};for(let i=0;i<M;i++){const j=(i+t.k)%M;o.x[i]=t.c*b.x[j]-t.s*b.y[j];o.y[i]=t.s*b.x[j]+t.c*b.y[j]}return o}
+const copyOf=s=>({x:Float64Array.from(s.x),y:Float64Array.from(s.y)});
+function meanShape(list){let m=copyOf(list[0]);for(let it=0;it<3;it++){const t={x:new Float64Array(M),y:new Float64Array(M)};for(const s of list){const a=align(s,m);for(let i=0;i<M;i++){t.x[i]+=a.x[i];t.y[i]+=a.y[i]}}m=unit(t)}return m}
+function polar(f){const x=[],y=[];for(let i=0;i<360;i++){const t=i*Math.PI/180,r=f(t);x.push(r*Math.cos(t));y.push(r*Math.sin(t))}return toShape(x,y)}
+function param(f){const x=[],y=[];for(let i=0;i<360;i++){const p=f(i*Math.PI/180);x.push(p[0]);y.push(p[1])}return toShape(x,y)}
+const sup=(p,q)=>t=>{const c=Math.cos(t),s=Math.sin(t);return[Math.sign(c)*Math.abs(c)**p*q,Math.sign(s)*Math.abs(s)**p]};
+const REFS=[["a circle",polar(()=>1)],["an oval",param(t=>[1.4*Math.cos(t),Math.sin(t)])],["a long oval",param(t=>[2.1*Math.cos(t),Math.sin(t)])],
+ ["an egg",param(t=>[1.3*Math.cos(t),Math.sin(t)*(1-.22*Math.cos(t))])],["a bean",param(t=>[1.5*Math.cos(t),.8*Math.sin(t)-.42*Math.cos(t)**2])],
+ ["a rounded triangle",polar(t=>1+.16*Math.cos(3*t))],["a rounded square",param(sup(.55,1))],["a pear",polar(t=>1+.3*Math.cos(t)+.2*Math.cos(2*t)+.08*Math.cos(3*t))],
+ ["a peanut",polar(t=>1+.38*Math.cos(2*t))],["a heart",param(t=>[16*Math.sin(t)**3,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))])],["a four-leaf clover",polar(t=>1+.25*Math.cos(4*t))]];
+const CIRCLE=REFS[0][1];
+function randomBlob(r){for(;;){const a=[],p=[];for(let k=2;k<=6;k++){a.push(r.n()*.42/Math.pow(k,.75));p.push(r()*2*Math.PI)}
+    const f=t=>{let v=1;for(let k=2;k<=6;k++)v+=a[k-2]*Math.cos(k*t+p[k-2]);return v};let lo=9,hi=0;for(let i=0;i<120;i++){const v=f(i*Math.PI/60);lo=Math.min(lo,v);hi=Math.max(hi,v)}
+    if(lo>.38&&hi<1.9){const s=polar(f);if(dist(s,CIRCLE)>.2)return s}}}
+// Starting shapes: far from each other on purpose (overdispersed starts).
+function seeds(C,r){const pool=Array.from({length:50},()=>randomBlob(r)),out=[pool.pop()];while(out.length<C){let bi=0,bd=-1;pool.forEach((s,i)=>{const d=Math.min(...out.map(o=>dist(o,s)));if(d>bd){bd=d;bi=i}});out.push(pool.splice(bi,1)[0])}return out}
+// Zigzag Latin square: player for chain c at copy g. Balances who follows whom.
+function whoDraws(c,g,N){const h=g%N,s=h%2?N-(h+1)/2:h/2;return(c+s)%N}
+function schedule(N,C,G){const t=[];for(let g=0;g<G;g++){const row=[];for(let c=0;c<C;c++)row.push({g,c,p:whoDraws(c,g,N)});row.sort((a,b)=>a.p-b.p);t.push(...row)}return t}
+
+const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const quant=(a,q)=>{const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*q,l=Math.floor(i);return s[l]+(s[Math.min(l+1,s.length-1)]-s[l])*(i-l)};
+function spread(row){let t=0,n=0;for(let i=0;i<row.length;i++)for(let j=i+1;j<row.length;j++){t+=dist(row[i],row[j]);n++}return t/n}
+function fitPull(pairs){const n=pairs.length,mv=new Float64Array(2*M),mw=new Float64Array(2*M);for(const p of pairs)for(let i=0;i<2*M;i++){mv[i]+=p.v[i]/n;mw[i]+=p.w[i]/n}
+  let a=0,b=0;for(const p of pairs)for(let i=0;i<2*M;i++){const u=p.v[i]-mv[i];a+=u*(p.w[i]-mw[i]);b+=u*u}return a/b}
+// chains[c] = [start, copy1, ..., copyG]; base = distances from copying with the shape in view
+function analyse(chains,base,seed=7){
+  const r=rng(seed),C=chains.length,G=chains[0].length-1,gens=[...Array(G+1).keys()],starts=chains.map(c=>c[0]);
+  const D=gens.map(g=>spread(chains.map(c=>c[g])));
+  const finals=X=>X.map(ch=>ch.slice(Math.max(1,G-1)));
+  const loo=late=>late.map((l,c)=>{const m=meanShape(late.filter((_,i)=>i!==c).flat());return avg(l.map(s=>dist(s,CIRCLE)-dist(s,m)))});
+  const pairsOf=(X,t)=>X.map(ch=>gens.slice(0,G).map(g=>{const v=align(ch[g],t),w=align(ch[g+1],v);return{v:[...v.x,...v.y],w:[...w.x,...w.y]}}));
+  // 1. Drift null: same starts, same-sized errors, but each error is spun to a random direction.
+  const errs=[],step=[];for(const ch of chains)for(let g=0;g<G;g++){const w=align(ch[g+1],ch[g]);errs.push({x:w.x.map((v,i)=>v-ch[g].x[i]),y:w.y.map((v,i)=>v-ch[g].y[i])});step.push(dist(ch[g],ch[g+1]))}
+  const SIM=200,null_=gens.map(()=>[]),nullGain=[],nullKeep=[];
+  const spin=x=>{const e=errs[Math.floor(r()*errs.length)],t=r()*2*Math.PI,c=Math.cos(t),q=Math.sin(t),k=Math.floor(r()*M),ox=new Float64Array(M),oy=new Float64Array(M);
+    for(let i=0;i<M;i++){const j=(i+k)%M;ox[i]=x.x[i]+c*e.x[j]-q*e.y[j];oy[i]=x.y[i]+q*e.x[j]+c*e.y[j]}return toShape(ox,oy)};
+  for(let s=0;s<SIM;s++){const X=starts.map(x=>{const ch=[x];for(let g=0;g<G;g++)ch.push(spin(ch[g]));return ch});gens.forEach(g=>null_[g].push(g?spread(X.map(c=>c[g])):D[0]));
+    const l=finals(X);nullGain.push(avg(loo(l)));if(s<40)nullKeep.push(fitPull(pairsOf(X,meanShape(l.flat())).flat()))}
+  const lo=null_.map(a=>quant(a,.025)),hi=null_.map(a=>quant(a,.975)),mid=null_.map(a=>quant(a,.5));
+  const pConv=(1+null_[G].filter(v=>v<=D[G]).length)/(SIM+1);
+  // 2. Is the start still recognisable? Exact (or sampled) permutation test, plus nearest-start matching.
+  const hits=gens.map(g=>chains.filter((ch,c)=>{const d=starts.map(s=>dist(ch[g],s));return d.indexOf(Math.min(...d))===c}).length);
+  const K=chains.map(ch=>starts.map(s=>dist(ch[G],s))),T=p=>p.reduce((s,j,i)=>s+K[i][j],0),obs=T(gensN(C));let le=0,tot=0;
+  if(C<=7){(function go(p,rest){if(!rest.length){tot++;if(T(p)<=obs+1e-12)le++;return}rest.forEach((v,i)=>go([...p,v],rest.filter((_,j)=>j!==i)))})([],gensN(C))}
+  else{tot=5001;le=1;for(let s=0;s<5000;s++){const p=gensN(C);for(let i=C-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}if(T(p)<=obs+1e-12)le++}}
+  const pTrace=le/tot;
+  // 3. Where did they go? Average of the last two copies. Does the average of the OTHER chains predict a chain
+  //    better than a plain circle does, by more than drift alone would give?
+  const late=finals(chains),target=meanShape(late.flat()),gain=loo(late),pShape=(1+nullGain.filter(v=>v>=avg(gain)).length)/(SIM+1);
+  const names=REFS.map(([n,s])=>[n,dist(s,target)]).sort((a,b)=>a[1]-b[1]);
+  // 4. How strong is the pull? Slope of copy on original, calibrated so that pure drift reads as 1.
+  const pairs=pairsOf(chains,target),cal=avg(nullKeep),raw=fitPull(pairs.flat()),keep=raw/cal;
+  // Rough 95% range: leave one chain out at a time, with a small-sample t multiplier.
+  const jk=pairs.map((_,c)=>fitPull(pairs.filter((_,i)=>i!==c).flat())/cal),jm=avg(jk),se=Math.sqrt((C-1)/C*jk.reduce((q,v)=>q+(v-jm)**2,0)),tq=[0,0,12.7,4.3,3.18,2.78,2.57,2.45,2.36][C];
+  return{C,G,D,lo,hi,mid,pConv,hits,pTrace,minTrace:1/tot,target,names,gain,pShape,raw,keep,keepLo:Math.max(0,keep-tq*se),keepHi:Math.min(1,keep+tq*se),step:avg(step),base:base&&base.length?avg(base):null}}
+const gensN=n=>[...Array(n).keys()];
+// Pretend player: blends what they saw with an expectation, then adds hand wobble.
+function pretend(seen,prior,keep,wob,r){let best=-9,k0=0;if(prior)for(let k=0;k<M;k++){let v=0;for(let i=0;i<M;i++){const j=(i+k)%M;v+=seen.x[i]*prior.x[j]+seen.y[i]*prior.y[j]}if(v>best){best=v;k0=k}}
+  const o={x:new Float64Array(M),y:new Float64Array(M)};for(let i=0;i<M;i++){const j=(i+k0)%M;o.x[i]=prior?prior.x[j]+keep*(seen.x[i]-prior.x[j]):seen.x[i];o.y[i]=prior?prior.y[j]+keep*(seen.y[i]-prior.y[j]):seen.y[i]}
+  for(const k of[-5,-4,-3,-2,-1,2,3,4,5]){const s=wob/8/Math.abs(k)**.8,a=r.n()*s,b=r.n()*s;for(let i=0;i<M;i++){const t=2*Math.PI*k*i/M,c=Math.cos(t),d=Math.sin(t);o.x[i]+=a*c-b*d;o.y[i]+=a*d+b*c}}
+  return toShape([...o.x],[...o.y])}
+/* ---------- end core ---------- */
+
+/* ---------- Page ---------- */
+const SHOW_MS=1000,MASK_MS=500,WAIT_MS=2500,TICK_MS=600;   // peek, scramble, blank wait, countdown beat
+const COL=["#E5484D","#2F7DE1","#12986B","#D98A00","#8B4FE0","#0E9CB3","#C93C9E","#7C8A22"];
+const app=document.getElementById("app"),Z=560,VB="-145 -145 290 290",TB="-125 -125 250 250";
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const pathOf=(s,z=Z)=>{let d="";for(let i=0;i<s.x.length;i++)d+=(i?"L":"M")+(s.x[i]*z).toFixed(1)+" "+(s.y[i]*z).toFixed(1);return d+"Z"};
+const blob=(s,c,label="")=>`<svg viewBox="${TB}" style="overflow:visible" ${label?`role="img" aria-label="${esc(label)}"`:'aria-hidden="true"'}><path d="${pathOf(s)}" fill="${c}"/></svg>`;
+const fresh=()=>rng((Date.now()^Math.random()*1e9)>>>0);
+let S={names:[]},timers=[],setup={C:null,G:null};
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+function show(html){timers.forEach(clearTimeout);timers=[];cancelAnimationFrame(raf);app.innerHTML=html;scrollTo(0,0)}
+let raf=0;const $=q=>app.querySelector(q),on=(q,f,e="click")=>{const n=$(q);if(n)n.addEventListener(e,f)};
+const plural=(n,w)=>n+" "+w+(n===1?"":"s");
+
+/* Saving: the whole game lives in the page address, so a refresh doesn't lose it. */
+const A64="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const enc=s=>{let o="";for(const a of[s.x,s.y])for(const v of a){const q=Math.max(0,Math.min(4095,Math.round((v+.35)/.7*4095)));o+=A64[q>>6]+A64[q&63]}return o};
+const dec=t=>{if(typeof t!=="string"||t.length!==4*M)throw Error("shape");const v=[];for(let i=0;i<t.length;i+=2){const a=A64.indexOf(t[i]),b=A64.indexOf(t[i+1]);if(a<0||b<0)throw Error("shape");v.push((a*64+b)/4095*.7-.35)}return unit({x:Float64Array.from(v.slice(0,M)),y:Float64Array.from(v.slice(M))})};
+const pack=()=>({v:1,n:S.names,C:S.C,G:S.G,end:S.end||0,demo:S.demo?1:0,ch:S.chains.map(c=>c.map(enc)),pr:S.practice.map(p=>[enc(p.src),p.shape?enc(p.shape):0])});
+function unpack(o){if(!o||o.v!==1||!Array.isArray(o.n)||o.n.length<3||o.n.length>30||!(o.C>=3&&o.C<=8&&o.C<=o.n.length)||!(o.G>=3&&o.G<=16)||o.ch.length!==o.C||o.pr.length!==o.n.length)throw Error("file");
+  return{names:o.n.map(String),C:o.C,G:o.G,end:o.end,demo:!!o.demo,chains:o.ch.map(c=>c.map(dec)),practice:o.pr.map(p=>({src:dec(p[0]),shape:p[1]?dec(p[1]):null}))}}
+function save(){try{const b=btoa(unescape(encodeURIComponent(JSON.stringify(pack())))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,"");history.replaceState(null,"","#g="+b)}catch(e){}}
+function restore(){const m=location.hash.match(/^#g=([\w-]+)$/);if(!m)return false;try{S=unpack(JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/"))))));return true}catch(e){return false}}
+const forget=()=>{try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}};
+
+/* Home */
+function home(msg){
+  const r=rng(41),chain=[randomBlob(r)];while(chain.length<6)chain.push(pretend(chain[chain.length-1],REFS[4][1],.55,.03,r));
+  show(`<div class="hero">${chain.map(s=>blob(s,"var(--ink)")).join("")}</div>
+  <h1>Blob Telephone</h1><p>Peek at a shape, draw it from memory, pass the phone. Each person copies the last person's copy. What's left at the end is what your group expected to see.</p>
+  ${msg?`<p class="note" role="alert">${esc(msg)}</p>`:""}
+  <form class="add"><input id="nm" aria-label="Player name" placeholder="Player name" maxlength="20" autocomplete="off" enterkeyhint="done"><button class="alt">Add</button></form>
+  <ul class="names"></ul><div id="opts"></div>
+  <div class="row"><button class="go" id="start">Start game</button><button id="demo">See a sample game</button></div>
+  <div><button id="open">Open a saved game</button><input type="file" id="file" accept=".json,application/json" hidden></div>`);
+  const draw=()=>{const N=S.names.length;$(".names").innerHTML=S.names.map((n,i)=>`<li><button data-i="${i}" aria-label="Remove ${esc(n)}">${esc(n)}<span aria-hidden="true">×</span></button></li>`).join("");
+    app.querySelectorAll(".names button").forEach(b=>b.onclick=()=>{S.names.splice(+b.dataset.i,1);draw()});$("#start").disabled=N<3;
+    if(N<3){$("#opts").innerHTML=`<p class="muted">Add at least 3 people, in the order they're sitting. Six or more gives clearer results.</p>`;return}
+    const C=Math.max(3,Math.min(setup.C||6,N,8)),G=setup.G||(N===3?6:Math.min(10,Math.max(8,N)));S.C=C;S.G=G;const T=C*G;
+    $("#opts").innerHTML=`<div class="step"><span>Starting shapes</span><div><button data-k="C" data-d="-1" aria-label="Fewer shapes" ${C<=3?"disabled":""}>−</button><b>${C}</b><button data-k="C" data-d="1" aria-label="More shapes" ${C>=Math.min(N,8)?"disabled":""}>+</button></div></div>
+      <div class="step"><span>Copies of each shape</span><div><button data-k="G" data-d="-1" aria-label="Fewer copies" ${G<=4?"disabled":""}>−</button><b>${G}</b><button data-k="G" data-d="1" aria-label="More copies" ${G>=14?"disabled":""}>+</button></div></div>
+      <p class="muted small">${T} drawings plus one practice each, about ${Math.max(5,Math.round((T*22+N*20)/60/5)*5)} minutes. ${C<4?"With only 3 shapes, some of the tests can't reach a firm answer.":""}</p>`;
+    app.querySelectorAll(".step button").forEach(b=>b.onclick=()=>{const k=b.dataset.k;setup[k]=S[k]+ +b.dataset.d;draw()})};
+  draw();
+  on(".add",e=>{e.preventDefault();const i=$("#nm"),v=i.value.trim();if(v&&S.names.length<30){S.names.push(v);i.value="";draw()}i.focus()},"submit");
+  on("#start",()=>{const r=fresh();S={names:S.names,C:S.C,G:S.G,end:0,demo:false,chains:seeds(S.C,r).map(s=>[s]),practice:S.names.map(()=>({src:randomBlob(r),shape:null}))};save();next()});
+  on("#demo",sample);on("#open",()=>$("#file").click());
+  on("#file",async e=>{try{S=unpack(JSON.parse(await e.target.files[0].text()));save();next()}catch(x){S={names:[]};home("That file isn't a saved Blob Telephone game. Choose the .json file you saved from the results page.")}},"change");
+}
+function sample(){const r=fresh(),names=["Ana","Ben","Chidi","Dee","Emil","Fay","Gus","Hana"],N=8,C=6,G=8,pr=REFS[4][1];
+  S={names,C,G,end:0,demo:true,chains:seeds(C,r).map(s=>[s]),practice:names.map(()=>{const src=randomBlob(r);return{src,shape:pretend(src,null,1,.022,r)}})};
+  for(const t of schedule(N,C,G))S.chains[t.c].push(pretend(S.chains[t.c][t.g],pr,.62,.045,r));forget();matching()}
+
+/* Turns */
+const plan=()=>schedule(S.names.length,S.C,S.G),done=()=>S.chains.reduce((n,c)=>n+c.length-1,0),fullRounds=()=>Math.min(...S.chains.map(c=>c.length-1));
+function next(){const p=S.practice.findIndex(x=>!x.shape);if(p>=0)return practice(p);const t=plan()[done()];if(!t||S.end)return matching();handoff(t)}
+const progress=(n,of)=>`<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${of}" aria-valuenow="${n}"><i style="width:${100*n/of}%"></i></div>`;
+function practice(p){const n=esc(S.names[p]),src=S.practice[p].src;
+  show(`<div class="turn prac"><p class="muted" style="margin:0">Practice ${p+1} of ${S.names.length}</p><div class="mid"><h1>${n}</h1><p>Copy this shape while you can see it. One line, all the way around. This measures how steady your finger is, so memory doesn't get the blame.</p>
+  <div class="ref">${blob(src,"var(--ink)","Shape to copy")}</div>${pad()}</div></div>`);
+  wire(s=>{S.practice[p].shape=s;save();next()})}
+function handoff(t){const n=done(),of=S.C*S.G,name=esc(S.names[t.p]);
+  show(`<div class="turn">${progress(n,of)}<p class="muted small" style="margin-top:8px">Drawing ${n+1} of ${of}</p><div class="mid"><p style="margin:0">Pass the phone to</p><h1>${name}</h1>
+  <p>You'll get one second to look. Everyone else, look away.</p><div><button class="go" id="r">I'm ${name}, show me</button></div></div>
+  <div class="row small"><button id="u" ${n?"":"disabled"}>Undo last drawing</button>${fullRounds()>=3?'<button id="f">Finish early</button>':""}</div></div>`);
+  on("#r",()=>peek(t));
+  on("#u",()=>{const l=plan()[done()-1];S.chains[l.c].pop();save();next()});
+  on("#f",()=>{if(confirm("Stop here and see results? Rounds that aren't complete will be dropped.")){const k=fullRounds();S.chains=S.chains.map(c=>c.slice(0,k+1));S.G=k;S.end=1;save();next()}})}
+function peek(t){const s=S.chains[t.c][t.g],r=fresh();
+  show(`<div class="turn"><div class="mid"><p class="muted" id="say" aria-live="polite">Get ready</p><svg class="pad" viewBox="${VB}" id="p"></svg></div></div>`);
+  const P=$("#p"),num=k=>P.innerHTML=`<circle r="${k*14}" fill="var(--line)"/>`;num(3);later(()=>num(2),TICK_MS);later(()=>num(1),2*TICK_MS);
+  const a=3*TICK_MS;later(()=>{$("#say").textContent="Look";P.innerHTML=`<path d="${pathOf(s)}" fill="var(--ink)"/>`},a);
+  later(()=>{$("#say").textContent="Hold it in mind";P.innerHTML=Array.from({length:9},()=>`<path d="${pathOf(randomBlob(r),380+r()*260)}" transform="translate(${r()*80-40} ${r()*80-40})" fill="none" stroke="var(--ink)" stroke-width="7"/>`).join("")},a+SHOW_MS);
+  later(()=>P.innerHTML="",a+SHOW_MS+MASK_MS);
+  later(()=>{show(`<div class="turn"><div class="mid"><p style="margin:0">${esc(S.names[t.p])}, draw what you saw. One line, all the way around. Size and position don't matter.</p>${pad()}</div></div>`);
+    wire(d=>{S.chains[t.c].push(d);save();next()})},a+SHOW_MS+MASK_MS+WAIT_MS)}
+const pad=()=>`<svg class="pad draw" viewBox="0 0 300 300" id="d" aria-label="Drawing area"><path fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg><p class="small muted" id="hint" aria-live="polite" style="min-height:24px;margin:0 0 6px"></p><div class="row"><button class="go" id="ok" disabled>Use this drawing</button><button id="cl" disabled>Clear</button></div>`;
+function wire(cb){const el=$("#d"),path=el.querySelector("path");let pts=[],live=null,shape=null;
+  const pt=e=>{const b=el.getBoundingClientRect();return[(e.clientX-b.left)/b.width*300,(e.clientY-b.top)/b.height*300]};
+  const paint=c=>{path.setAttribute("d",pts.length?"M"+pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L")+(c?"Z":""):"");path.setAttribute("fill",c?"var(--ink)":"none")};
+  const state=(ok,h)=>{$("#ok").disabled=!ok;$("#cl").disabled=!pts.length;$("#hint").textContent=h||""};
+  const clear=()=>{pts=[];shape=null;paint();state(false)};
+  el.addEventListener("pointerdown",e=>{if(live!==null)return;e.preventDefault();live=e.pointerId;try{el.setPointerCapture(live)}catch(x){}clear();pts=[pt(e)];paint()});
+  el.addEventListener("pointermove",e=>{if(e.pointerId!==live)return;for(const q of(e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e])){const p=pt(q),l=pts[pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>1.2)pts.push(p)}paint()});
+  const up=e=>{if(e.pointerId!==live)return;live=null;let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+    const gap=pts.length?Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1]):0,ar=pts.length>2?Math.abs(area({x:pts.map(p=>p[0]),y:pts.map(p=>p[1])})):0;
+    if(pts.length<12||len<120||ar<900)return state(false,"Too small to read. Draw it bigger, in one line.");
+    if(gap>len*.22)return state(false,"The loop isn't closed. Draw it again and end where you started.");
+    if(ar<len*len*.018)return state(false,"The line crosses itself. Draw just the outer edge.");
+    shape=toShape(pts.map(p=>p[0]),pts.map(p=>p[1]));paint(true);state(true)};
+  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+  on("#cl",clear);on("#ok",()=>shape&&cb(shape))}
+
+/* Reveal */
+function matching(){const C=S.C,L=S.chains.map(c=>c[c.length-1]),r=rng(C*97+L[0].x[0]*1e6),o=gensN(C);for(let i=C-1;i>0;i--){const j=Math.floor(r()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
+  show(`${S.demo?'<p class="note">This is a sample game. The players are simulated, with a built-in taste for beans.</p>':""}<h1>Who came from whom?</h1><p>Guess together which ending grew from which start. If you can't tell, the group has overwritten the originals.</p>
+  <h2 style="margin-top:20px">Starts</h2><div class="six">${S.chains.map((c,i)=>`<figure>${blob(c[0],"var(--ink)","Start "+(i+1))}<figcaption>${i+1}</figcaption></figure>`).join("")}</div>
+  <h2 style="margin-top:28px">Endings</h2><div class="six" id="e">${o.map((c,i)=>`<figure data-c="${c}">${blob(L[c],"var(--ink)","Ending "+"ABCDEFGH"[i])}<figcaption>${"ABCDEFGH"[i]}</figcaption></figure>`).join("")}</div>
+  <div class="row" style="margin-top:24px"><button class="go" id="a">Show answers</button></div>`);
+  let shown=false;on("#a",()=>{if(shown){show('<div class="turn"><div class="mid"><h1>Comparing every shape</h1><p>This takes a few seconds.</p></div></div>');later(results,60);return}shown=true;
+    app.querySelectorAll(".six")[0].querySelectorAll("path").forEach((p,i)=>p.setAttribute("fill",COL[i]));
+    app.querySelectorAll("#e figure").forEach(f=>{const c=+f.dataset.c;f.querySelector("path").setAttribute("fill",COL[c]);f.querySelector("figcaption").textContent+=" came from "+(c+1)});$("#a").textContent="See the results"})}
+const pct=v=>Math.round(100*v)+"%";
+function results(){
+  const X=S.chains,{C,G}=S,base=S.practice.filter(p=>p.shape).map(p=>dist(p.src,p.shape)),R=analyse(X,base),conv=R.pConv<.05,trace=R.pTrace<.05,few=R.minTrace>=.05,shape=conv&&R.pShape<.05,near=R.names[0],looks=shape?(near[1]<.2?near[0]:"a shape of your own"):"something roundish";
+  const head=conv?(trace?"Your shapes were pulled together, but kept some of their past":"Your shapes met in the middle"):(trace?"Your group remembers well":"The shapes changed, but not together");
+  const sub=conv?(trace?`They ended up more alike than random mistakes would make them, yet you can still trace them back.`:`They started out different and ended up alike, close to ${looks}. ${few?"":"Where each one began can no longer be detected."}`):(trace?`After ${G} copies, the endings still match their own starts. A shorter peek or more copies would test you harder.`:`Mistakes piled up in different directions, with no clear shared destination.`);
+  // charts
+  const W=360,H=210,l=20,b=30,mx=Math.max(...R.hi,...R.D)*1.08,px=g=>l+(W-l-12)*g/G,py=v=>H-b-(H-b-12)*v/mx,poly=a=>a.map((v,g)=>px(g).toFixed(1)+","+py(v).toFixed(1)).join(" ");
+  const ax=(yl)=>gensN(G+1).filter(g=>G<9||g%2===0).map(g=>`<text x="${px(g)}" y="${H-10}" text-anchor="middle">${g||"Start"}</text>`).join("")+`<text x="4" y="12">${yl}</text>`;
+  const c1=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Average difference between shapes, from ${R.D[0].toFixed(2)} at the start to ${R.D[G].toFixed(2)} at the end. Random drift would end between ${R.lo[G].toFixed(2)} and ${R.hi[G].toFixed(2)}."><polygon points="${poly(R.hi)} ${R.lo.map((v,g)=>[px(g),py(v)]).reverse().map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="var(--band)"/><polyline points="${poly(R.D)}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round"/>${R.D.map((v,g)=>`<circle cx="${px(g)}" cy="${py(v)}" r="4.5" fill="var(--accent)"/>`).join("")}<line x1="${l}" x2="${W-12}" y1="${H-b}" y2="${H-b}" stroke="var(--line)"/>${ax("More different")}</svg>`;
+  const bw=(W-l-12)/(G+1),by=v=>H-b-(H-b-26)*v/C,c2=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shapes still closest to their own start: ${R.hits.join(", ")} of ${C}">${R.hits.map((h,g)=>`<rect x="${l+bw*g+2}" width="${bw-4}" y="${by(h)}" height="${H-b-by(h)}" rx="5" fill="var(--ink)"/><text x="${l+bw*(g+.5)}" y="${by(h)-6}" text-anchor="middle">${h}</text>${G<9||g%2===0?`<text x="${l+bw*(g+.5)}" y="${H-10}" text-anchor="middle">${g||"Start"}</text>`:""}`).join("")}<line x1="${l}" x2="${W-12}" y1="${by(1)}" y2="${by(1)}" stroke="var(--accent)" stroke-width="3" stroke-dasharray="7 6"/></svg>`;
+  const ends=X.map((c,i)=>`<path d="${pathOf(align(c[G],R.target))}" fill="none" stroke="${COL[i]}" stroke-width="3" opacity=".85"/>`).join("");
+  const N=S.names.length,ppl=S.names.map((n,p)=>({n,d:[]}));schedule(N,C,G).forEach(t=>ppl[t.p].d.push(dist(X[t.c][t.g],X[t.c][t.g+1])));const act=ppl.filter(p=>p.d.length).map(p=>({n:p.n,k:p.d.length,m:avg(p.d)})).sort((a,b)=>a.m-b.m);
+  const half=R.keep<.97?Math.log(.5)/Math.log(Math.max(.05,R.keep)):null,pf=p=>p<.01?"less than 1%":"about "+pct(p);
+  show(`${S.demo?'<p class="note">This is a sample game. The simulated players expect beans and keep 62% of what they see, so you can check the results against the truth.</p>':""}
+  <h1 style="font-size:clamp(34px,9.5vw,52px)">${head}</h1><p>${sub}</p>
+  <div class="six" id="stage">${X.map((c,i)=>`<figure>${blob(c[0],COL[i],"Shape "+(i+1))}</figure>`).join("")}</div>
+  <label for="t" id="tl">Start</label><input type="range" id="t" min="0" max="${G}" step="0.02" value="0"><button class="alt" id="play">Play from the start</button>
+  <h2>Every copy</h2><p class="muted small">Each row is one shape, passed from person to person.</p><div class="scroll" tabindex="0" role="region" aria-label="All drawings"><table class="wall"><tr>${gensN(G+1).map(g=>`<th scope="col">${g||"Start"}</th>`).join("")}</tr>${X.map((c,i)=>`<tr>${c.map((s,g)=>`<td>${blob(s,COL[i])}<span>${g?esc(S.names[whoDraws(i,g-1,N)]):"&nbsp;"}</span></td>`).join("")}</tr>`).join("")}</table></div>
+  <h2>Did the shapes grow alike?</h2><p class="answer">${conv?`Yes. They ended ${pct(Math.max(0,1-R.D[G]/R.mid[G]))} closer together than random mistakes would leave them.`:"Not clearly. They ended about as different as random mistakes would leave them."}</p>${c1}
+  <p class="muted small">Pink line: how different your shapes were from each other after each copy. Shaded band: where 95% of random-drift games land.</p>
+  <details><summary>How this is tested</summary><p>Two shapes are compared after removing position, size and rotation (the Procrustes distance, from 0 for identical up to 1). Then the game is replayed 200 times from the same starts, using your group's own mistakes at their real size but turned in random directions. ${pf(R.pConv)} of those games ended as close together as yours. Below 5% counts as a yes.</p></details>
+  <h2>Can you still tell where each one started?</h2><p class="answer">${few?"There are too few shapes to say.":trace?"Yes. The endings still carry a trace of their own starts.":"No trace that this test can find."}</p>${c2}
+  <p class="muted small">How many of the ${C} shapes were still closest to their own start after each copy. The dashed line is what guessing would get.</p>
+  <details><summary>How this is tested</summary><p>Endings are compared with their true starts, then with ${C<8?"every possible shuffling":"5,000 random shufflings"} of the starts. ${pf(R.pTrace)} of shufflings match as well as the truth does. ${few?`With ${C} shapes that figure can't go below ${pct(R.minTrace)}, so this test needs at least 4.`:"Below 5% counts as a trace."} Finding no trace doesn't prove there is none.</p></details>
+  <h2>What did they turn into?</h2><p class="answer">${conv?(shape?`Something specific: closest to ${near[1]<.2?near[0]:"nothing on our list, so it's yours"}.`:"Something roundish. There's no firm evidence of a more specific shape."):"They didn't settle on one shape, so treat this average with caution."}</p>
+  <svg viewBox="-115 -100 230 200" style="width:84%;max-width:380px;display:block;margin:0 auto" role="img" aria-label="Average ending with each final drawing outlined"><path d="${pathOf(R.target)}" fill="var(--band)"/>${ends}</svg>
+  <p class="muted small">Filled: the average of the last two copies. Outlines: each final drawing, turned to line up.</p>
+  <details><summary>How this is tested</summary><p>Simplifying everything toward a circle would also make shapes alike. So for each shape, the average of all the <em>other</em> shapes tries to predict its ending. If that beats a plain circle by more than it does in 95% of random-drift games, your group shares something more specific than roundness. The name is just the nearest of ${REFS.length} reference shapes.</p></details>
+  <h2>How strong was the pull?</h2><p class="answer">Each copy kept about ${pct(Math.min(1,R.keep))} of what made a shape unusual.</p><p>${half&&half<40?`At that rate, half of a shape's character is gone after about ${plural(Math.max(1,Math.round(half)),"copy").replace("copys","copies")}. `:""}The rest was filled in by expectation. The likely range is ${pct(R.keepLo)} to ${pct(R.keepHi)}.${R.base?` From memory, drawings were ${(R.step/R.base).toFixed(1)} times as far off as when you copied with the shape in view.`:""}</p>
+  <details><summary>How this is tested</summary><p>If people blend what they saw with what they expect, each copy lands part of the way toward the expectation. The slope of copy against original gives the share that came from the eye, where 100% is perfect memory. It's adjusted so that random drift reads as 100%, and the range comes from leaving out one shape at a time. In simulated games half the estimates landed within 4 points of the truth, and nine in ten within 9.</p></details>
+  <h2>Who changed the most?</h2><p>${esc(act[0].n)} was the most faithful copier. ${esc(act[act.length-1].n)} was the boldest editor. With this few drawings each, that's for bragging rights, not science.</p>
+  <table class="people"><tr><th scope="col">Player</th><th scope="col">Drawings</th><th scope="col">Average change</th></tr>${act.map(a=>`<tr><td>${esc(a.n)}</td><td>${a.k}</td><td>${a.m.toFixed(2)}</td></tr>`).join("")}</table>
+  <h2>What this does and doesn't show</h2><p>Frederic Bartlett ran copying chains like this in 1932. In 2007, Tom Griffiths and Michael Kalish showed that if people combine evidence with expectations in a Bayesian way, a long enough chain forgets its start and samples the shared expectation instead. Starting from very different shapes is how you check that it got there.</p>
+  <p>This is a small group and a short chain, so read it as evidence about tonight, not about human minds in general. "Expectation" here also includes finger habits. And because everyone draws in several chains, seeing one shape may color the next, which would make the shapes look more alike than they otherwise would.</p>
+  <p class="muted small">Further reading: Bartlett, Remembering (1932). Griffiths and Kalish, Cognitive Science (2007). Xu and Griffiths, Cognitive Psychology (2010). Langlois and colleagues, PNAS (2021).</p>
+  <div class="row" style="margin-top:28px"><button class="go" id="sv">Save this game</button><button id="nw">Start a new game</button></div>`);
+  // replay: line up starting points so outlines morph smoothly
+  const F=X.map(ch=>{const o=[ch[0]];for(let g=1;g<=G;g++){const a=o[g-1],bb=ch[g];let bk=0,bv=-9;for(let k=0;k<M;k++){let v=0;for(let i=0;i<M;i++){const j=(i+k)%M;v+=a.x[i]*bb.x[j]+a.y[i]*bb.y[j]}if(v>bv){bv=v;bk=k}}o.push({x:bb.x.map((_,i)=>bb.x[(i+bk)%M]),y:bb.y.map((_,i)=>bb.y[(i+bk)%M])})}return o});
+  const ps=[...app.querySelectorAll("#stage path")],sl=$("#t");
+  const frame=t=>{const g=Math.min(G-1,Math.floor(t)),u=t-g,e=u*u*(3-2*u);F.forEach((f,i)=>ps[i].setAttribute("d",pathOf({x:f[g].x.map((v,k)=>v+e*(f[g+1].x[k]-v)),y:f[g].y.map((v,k)=>v+e*(f[g+1].y[k]-v))})));const n=Math.round(t),tx=n?"After "+(n===1?"1 copy":n+" copies"):"Start";$("#tl").textContent=tx;sl.setAttribute("aria-valuetext",tx)};
+  sl.addEventListener("input",()=>{cancelAnimationFrame(raf);frame(+sl.value)});
+  on("#play",()=>{cancelAnimationFrame(raf);const t0=performance.now();const go=n=>{const t=Math.min(G,(n-t0)/850);sl.value=t;frame(Math.max(0,t));if(t<G)raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)});
+  on("#sv",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(pack())],{type:"application/json"}));a.download="blob-telephone.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
+  on("#nw",()=>{if(S.demo||confirm("Start over? Save this game first if you want to keep it.")){const n=S.demo?[]:S.names;S={names:n};forget();home()}})}
+restore()?next():home();
+</script></body></html>
